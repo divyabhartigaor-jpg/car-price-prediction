@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Car Price Prediction</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+<div class="container">
+
+    <button id="toggleDark">🌙</button>
+
+
+    <h2>🚗 Car Price Prediction</h2>
+
+    <form action="/predict" method="post">
+
+        <input type="number" name="year" placeholder="Year" required>
+        <input type="number" name="km_driven" placeholder="KM Driven" required>
+
+        <select name="fuel" required>
+            <option value="">Fuel</option>
+            <option value="0">Petrol</option>
+            <option value="1">Diesel</option>
+            <option value="2">CNG</option>
+        </select>
+
+        <select name="seller_type" required>
+            <option value="">Seller</option>
+            <option value="0">Dealer</option>
+            <option value="1">Individual</option>
+        </select>
+
+        <select name="transmission" required>
+            <option value="">Transmission</option>
+            <option value="0">Manual</option>
+            <option value="1">Automatic</option>
+        </select>
+
+        <select name="owner" required>
+            <option value="">Owner</option>
+            <option value="0">First</option>
+            <option value="1">Second</option>
+            <option value="2">Third</option>
+        </select>
+
+        <button type="submit">Predict</button>
+    </form>
+
+    {% if prediction_text %}
+        <h3 id="prediction">{{ prediction_text }}</h3>
+    {% endif %}
+    <!-- Loading Spinner -->
+<div id="loader" class="loader" style="display:none;"></div>
+
+<!-- Metrics -->
+<div class="metrics">
+    <h4>📊 Model Performance</h4>
+    <p>MAE: {{ mae }}</p>
+    <p>MSE: {{ mse }}</p>
+    <p>R² Score: {{ r2 }}</p>
+</div>
+
+<!-- Feature Importance -->
+<canvas id="importanceChart"></canvas>
+
+    <canvas id="priceChart"></canvas>
+
+</div>
+
+<script>
+    // Show loader on submit
+    document.querySelector("form").addEventListener("submit", function() {
+        document.getElementById("loader").style.display = "block";
+    });
+
+    // Feature Importance Graph
+    const importanceData = {{ importance_data | tojson }};
+
+    if (importanceData.length > 0) {
+        const labels = importanceData.map(i => i[0]);
+        const values = importanceData.map(i => i[1]);
+
+        new Chart(document.getElementById("importanceChart"), {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: "Feature Importance",
+                    data: values,
+                    borderWidth: 1
+                }]
+            }
+        });
+    }
+    // Theme switcher
+    const themes = ["light", "dark", "sepia", "blue"];
+    let currentThemeIndex = 0;
+
+    const themeToggle = document.getElementById("toggleDark");
+
+    // Load saved theme
+    const savedTheme = localStorage.getItem("theme");
+    if (savedTheme) {
+        currentThemeIndex = themes.indexOf(savedTheme);
+        if (currentThemeIndex === -1) currentThemeIndex = 0;
+        document.body.className = themes[currentThemeIndex] === "light" ? "" : themes[currentThemeIndex];
+    } else {
+        document.body.className = ""; // Default to light
+    }
+
+    themeToggle.onclick = function() {
+        currentThemeIndex = (currentThemeIndex + 1) % themes.length;
+        const newTheme = themes[currentThemeIndex];
+        document.body.className = newTheme === "light" ? "" : newTheme;
+        localStorage.setItem("theme", newTheme);
+    };
+
+    // Graph
+    const pred = document.getElementById("prediction");
+
+    if (pred) {
+        const price = parseFloat(pred.innerText.replace(/[^\d.]/g, ''));
+
+        new Chart(document.getElementById("priceChart"), {
+            type: 'line',
+            data: {
+                labels: ["Low", "Predicted", "High"],
+                datasets: [{
+                    data: [price*0.8, price, price*1.2],
+                    borderWidth: 2,
+                    fill: true
+                }]
+            }
+        });
+    }
+</script>
+
+</body>
+</html>
